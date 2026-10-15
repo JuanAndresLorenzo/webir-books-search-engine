@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.venv-gpu/
 env/
 venv/
 ENV/
@@ -223,3 +224,8 @@ __marimo__/
 node_modules/
 npm-debug.log*
 .vite/
+
+# Dumps de Open Library y datos parseados
+ol_dump_*.txt
+*.jsonl
+*.jsonl.gz
