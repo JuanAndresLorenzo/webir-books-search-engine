@@ -68,9 +68,9 @@ BOOKS = [
 
 def index_book(doc_id: int, title: str, author: str, text: str) -> None:
     body = json.dumps({
-        "id": doc_id,
+        "id": str(doc_id),
         "text": text,
-        "metadata": {"title": title, "author": author},
+        "metadata": {"title": title, "authors": [author]},
     }).encode("utf-8")
     req = urllib.request.Request(
         f"{API_URL}/index",

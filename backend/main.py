@@ -1,5 +1,6 @@
 import os
 import time
+import uuid
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Dict, Any
@@ -87,11 +88,13 @@ async def index_document(item: DocumentItem):
             collection_name=COLLECTION_NAME,
             points=[
                 PointStruct(
-                    id=item.id,
+                    # UUID derivado del ASIN del libro
+                    id=str(uuid.uuid5(uuid.NAMESPACE_URL, item.id)),
                     vector=vector,
                     payload={
+                        **item.metadata,
                         "text": item.text,
-                        **item.metadata
+                        "asin": item.id,
                     }
                 )
             ]

@@ -1,14 +1,16 @@
-"""Indexa en Qdrant los libros de books.jsonl (generado por parse_dump.py).
+"""Indexa en Qdrant los libros de amazon.jsonl (generado por parse_amazon.py).
 
 Genera los embeddings en batch con el mismo modelo que usa la API y hace
 upserts por lotes directo a Qdrant, sin pasar por el endpoint /index.
 
 Uso (con Qdrant levantado, p. ej. `docker compose up -d qdrant`):
-    python backend/index_books.py books.jsonl
-    python backend/index_books.py books.jsonl --limit 10000      # prueba rápida
-    python backend/index_books.py books.jsonl --skip 500000      # retomar una corrida cortada
-    python backend/index_books.py books.jsonl --recreate         # borra la colección y empieza de cero
-    python backend/index_books.py books.jsonl --gpu              # embebe con CUDA (~3x más rápido en una MX450)
+    python backend/index_books.py amazon.jsonl
+    python backend/index_books.py amazon.jsonl --limit 10000     # prueba rápida (los 10.000 con más reseñas)
+    python backend/index_books.py amazon.jsonl --skip 500000     # retomar una corrida cortada
+    python backend/index_books.py amazon.jsonl --recreate        # borra la colección y empieza de cero
+    python backend/index_books.py amazon.jsonl --gpu             # embebe con CUDA (~3x más rápido en una MX450)
+
+También acepta el books.jsonl de parse_dump.py (Open Library).
 
 Con --gpu el batch por defecto baja a 32: en una MX450 (2 GB) rinde 124 libros/s, contra 113 con 64,
 32 con 128 y 10 con 256, porque los batches grandes desbordan la VRAM.
@@ -25,6 +27,7 @@ import json
 import os
 import sys
 import time
+import uuid
 
 from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
@@ -35,6 +38,9 @@ COLLECTION_NAME = "documentos_minilm"
 MODEL_NAME = os.getenv("MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2")
 VECTOR_SIZE = 384
 DEFAULT_INDEXING_THRESHOLD = 10_000  # KB, default de Qdrant
+# Recorte del texto a embeber, evita tokenizar texto que se descarta. El límite real de MiniLM es de 256 tokens 
+# (aprox. 1200 caracteres).
+# El 30% de las sinopsis supera los 256 tokens igual y pierde el final, el 5% supera 512.
 MAX_EMBED_CHARS = 1000
 CHUNK_SIZE = 5000  # libros que se leen y ordenan por largo antes de embeber
 
@@ -47,29 +53,21 @@ def read_books(path: str, skip: int, limit: int | None):
 
 
 def embedding_text(book: dict) -> str:
-    # MiniLM se entrenó con hasta 256 tokens (~1000 caracteres). Sin este recorte,
-    # una sola descripción larga hace que todo el batch se rellene hasta 512 tokens,
-    # lo que es mucho más lento y puede agotar la memoria
-    return f"{book['title']}. {book['description']}"[:MAX_EMBED_CHARS]
+    # El género va antes de la sinopsis para que consultas como "a fantasy book about..."
+    # lo tengan en cuenta.
+    genres = f"Genre: {', '.join(book['genres'])}. " if book.get("genres") else ""
+    return f"{book['title']}. {genres}{book['description']}"[:MAX_EMBED_CHARS]
 
 
 def to_point(book: dict, vector) -> PointStruct:
+    # Se guardan todos los campos del libro, "text" y "title" son los que muestra el frontend
+    payload = {key: value for key, value in book.items() if key not in ("id", "description")}
     return PointStruct(
-        # Qdrant solo acepta ids enteros o UUID: "OL1000755W" -> 1000755
-        id=int(book["id"][2:-1]),
+        # Qdrant solo acepta ids enteros o UUID, y como muchos de los ASIN 
+        # no son numéricos se usa un UUID derivado del ASIN
+        id=str(uuid.uuid5(uuid.NAMESPACE_URL, book["id"])),
         vector=vector.tolist(),
-        payload={
-            # "text" y "title" son los campos que muestra el frontend
-            "text": book["description"],
-            "title": book["title"],
-            "ol_id": book["id"],
-            "author_keys": book["author_keys"],
-            "subjects": book["subjects"],
-            "subject_places": book["subject_places"],
-            "subject_people": book["subject_people"],
-            "subject_times": book["subject_times"],
-            "first_publish_date": book["first_publish_date"],
-        },
+        payload={**payload, "text": book["description"], "asin": book["id"]},
     )
 
 

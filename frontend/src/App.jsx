@@ -3,6 +3,15 @@ import { useState } from 'react'
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const RESULT_LIMIT = 10
 
+function BookDetails({ metadata }) {
+  const details = [
+    metadata.authors?.join(', '),
+    metadata.year,
+    metadata.rating_count && `${metadata.rating_count.toLocaleString('es-UY')} reseñas`,
+  ].filter(Boolean)
+  return details.length > 0 && <p className="author">{details.join(' · ')}</p>
+}
+
 export default function App() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState(null)
@@ -57,14 +66,24 @@ export default function App() {
         <ol className="results">
           {results.map((r) => (
             <li key={r.id} className="result">
-              <div className="result-header">
-                <h2>{r.metadata.title ?? `Documento ${r.id}`}</h2>
-                <span className="score" title="Similitud coseno">
-                  {r.score.toFixed(3)}
-                </span>
+              {r.metadata.cover_url && (
+                <img className="cover" src={r.metadata.cover_url} alt="" loading="lazy" />
+              )}
+              <div className="result-body">
+                <div className="result-header">
+                  <h2>{r.metadata.title ?? `Documento ${r.id}`}</h2>
+                  <span className="score" title="Similitud coseno">
+                    {r.score.toFixed(3)}
+                  </span>
+                </div>
+                <BookDetails metadata={r.metadata} />
+                {r.metadata.genres?.length > 0 && (
+                  <ul className="genres">
+                    {r.metadata.genres.map((g) => <li key={g}>{g}</li>)}
+                  </ul>
+                )}
+                <p className="text">{r.text}</p>
               </div>
-              {r.metadata.author && <p className="author">{r.metadata.author}</p>}
-              <p className="text">{r.text}</p>
             </li>
           ))}
         </ol>
