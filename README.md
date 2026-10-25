@@ -38,4 +38,39 @@ python backend/index_books.py amazon.jsonl --recreate         # --gpu si hay GPU
 ```
 
 Los vectores quedan en el volumen de Docker del Qdrant de la máquina donde se indexa. Si se indexa
-en otra máquina, hay que levantar la app ahí o mover la colección con un snapshot de Qdrant.
+en otra máquina, hay que levantar la app ahí o mover la colección con un snapshot de Qdrant (ver abajo).
+
+## Usar un snapshot ya indexado (recomendado para el resto del equipo)
+
+Indexar el millón de libros tarda bastante incluso con GPU. Para no repetir el proceso en cada máquina,
+quien ya indexó puede compartir un snapshot de la colección y el resto lo restaura directo, sin bajar
+el dump de Amazon ni instalar nada de Python.
+
+**Quien ya tiene la colección indexada:**
+
+```bash
+# 1. Crear el snapshot (con el stack levantado)
+curl -X POST http://localhost:6333/collections/documentos_minilm/snapshots
+
+# 2. Descargarlo (usar el nombre de archivo que devolvió el paso anterior)
+curl -o documentos_minilm.snapshot http://localhost:6333/collections/documentos_minilm/snapshots/<nombre-del-snapshot>
+```
+
+El archivo pesa varios GB (~3 GB con el corpus completo de Amazon), así que no va al repo: se comparte
+por Drive, un disco de red, etc.
+
+**El resto del equipo**, con el repo clonado y `documentos_minilm.snapshot` ya descargado:
+
+```bash
+# 1. Levantar Qdrant (vacío, sin indexar nada)
+docker compose up -d qdrant
+
+# 2. Restaurar el snapshot: crea la colección directo, con todos los vectores y el payload
+curl -X POST "http://localhost:6333/collections/documentos_minilm/snapshots/upload?wait=true" \
+  -F "snapshot=@documentos_minilm.snapshot"
+
+# 3. Levantar el resto del stack
+docker compose up --build
+```
+
+Y ya queda funcionando en http://localhost:5173 sin pasar por `parse_amazon.py` ni `index_books.py`.

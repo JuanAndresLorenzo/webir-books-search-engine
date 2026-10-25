@@ -231,3 +231,4 @@ ol_dump_*.txt
 *.jsonl.gz
 
 meta_Books.jsonl
+documentos_minilm.snapshot
