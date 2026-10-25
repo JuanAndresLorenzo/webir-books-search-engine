@@ -82,6 +82,89 @@ h1 {
   cursor: default;
 }
 
+.filters {
+  margin-top: 16px;
+}
+
+.genre-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.genre-chip {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.genre-chip.active {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.range-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.filter-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.year-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.year-range input {
+  width: 80px;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.year-dash {
+  color: var(--muted);
+}
+
+.rating-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rating-range input[type='range'] {
+  width: 140px;
+  accent-color: var(--accent);
+}
+
+.rating-value {
+  min-width: 80px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .error {
   color: var(--error);
 }
@@ -145,6 +228,17 @@ h1 {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.rating {
+  color: #b45309;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .rating {
+    color: #fbbf24;
+  }
 }
 
 .genres {

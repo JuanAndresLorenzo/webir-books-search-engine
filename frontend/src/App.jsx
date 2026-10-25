@@ -1,15 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-const RESULT_LIMIT = 10
+const RESULT_LIMIT = 30
+// Límites de resguardo mientras se carga /year-range (o si falla)
+const FALLBACK_YEAR_BOUNDS = { min: 1500, max: new Date().getFullYear() }
+
+function clampYear(value, lo, hi) {
+  if (value === '') return ''
+  return String(Math.min(hi, Math.max(lo, Math.round(Number(value)))))
+}
 
 function BookDetails({ metadata }) {
   const details = [
     metadata.authors?.join(', '),
     metadata.year,
+    metadata.rating && <span className="rating">★ {metadata.rating.toFixed(1)}</span>,
     metadata.rating_count && `${metadata.rating_count.toLocaleString('es-UY')} reseñas`,
   ].filter(Boolean)
-  return details.length > 0 && <p className="author">{details.join(' · ')}</p>
+  if (details.length === 0) return null
+  return (
+    <p className="author">
+      {details.map((item, i) => (
+        <span key={i}>
+          {i > 0 && ' · '}
+          {item}
+        </span>
+      ))}
+    </p>
+  )
 }
 
 export default function App() {
@@ -18,9 +36,52 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
+  const [allGenres, setAllGenres] = useState([])
+  const [yearBounds, setYearBounds] = useState(FALLBACK_YEAR_BOUNDS)
+  const [selectedGenres, setSelectedGenres] = useState([])
+  const [minYear, setMinYear] = useState('')
+  const [maxYear, setMaxYear] = useState('')
+  const [minRating, setMinRating] = useState('0')
+
+  useEffect(() => {
+    fetch(`${API_URL}/genres`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Error ${res.status}`))))
+      .then((data) => setAllGenres(data.genres))
+      .catch(() => setAllGenres([]))
+
+    fetch(`${API_URL}/year-range`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Error ${res.status}`))))
+      .then((data) => {
+        if (data.min_year && data.max_year) setYearBounds({ min: data.min_year, max: data.max_year })
+      })
+      .catch(() => {})
+  }, [])
+
+  function toggleGenre(name) {
+    setSelectedGenres((prev) =>
+      prev.includes(name) ? prev.filter((g) => g !== name) : [...prev, name]
+    )
+  }
+
+  function commitYearRange() {
+    let lo = clampYear(minYear, yearBounds.min, yearBounds.max)
+    let hi = clampYear(maxYear, yearBounds.min, yearBounds.max)
+    if (lo !== '' && hi !== '' && Number(lo) > Number(hi)) {
+      ;[lo, hi] = [hi, lo]
+    }
+    setMinYear(lo)
+    setMaxYear(hi)
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     if (!query.trim()) return
+
+    const body = { query, limit: RESULT_LIMIT }
+    if (selectedGenres.length > 0) body.genres = selectedGenres
+    if (minYear) body.min_year = Number(minYear)
+    if (maxYear) body.max_year = Number(maxYear)
+    if (Number(minRating) > 0) body.min_rating = Number(minRating)
 
     setLoading(true)
     setError(null)
@@ -28,7 +89,7 @@ export default function App() {
       const res = await fetch(`${API_URL}/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, limit: RESULT_LIMIT }),
+        body: JSON.stringify(body),
       })
       if (!res.ok) throw new Error(`Error ${res.status}`)
       const data = await res.json()
@@ -57,6 +118,71 @@ export default function App() {
           {loading ? 'Buscando…' : 'Buscar'}
         </button>
       </form>
+
+      <div className="filters">
+        {allGenres.length > 0 && (
+          <ul className="genre-filter">
+            {allGenres.map(({ name, count }) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  className={selectedGenres.includes(name) ? 'genre-chip active' : 'genre-chip'}
+                  onClick={() => toggleGenre(name)}
+                  title={`${count.toLocaleString('es-UY')} libros`}
+                >
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="range-filters">
+          <div className="filter-group">
+            <span className="filter-label">Año</span>
+            <div className="year-range">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={yearBounds.min}
+                max={yearBounds.max}
+                value={minYear}
+                onChange={(e) => setMinYear(e.target.value)}
+                onBlur={commitYearRange}
+                placeholder={String(yearBounds.min)}
+              />
+              <span className="year-dash">–</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={yearBounds.min}
+                max={yearBounds.max}
+                value={maxYear}
+                onChange={(e) => setMaxYear(e.target.value)}
+                onBlur={commitYearRange}
+                placeholder={String(yearBounds.max)}
+              />
+            </div>
+          </div>
+
+          <div className="filter-group">
+            <span className="filter-label">Rating mínimo</span>
+            <div className="rating-range">
+              <input
+                type="range"
+                min="0"
+                max="5"
+                step="0.5"
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
+              />
+              <span className="rating-value">
+                {Number(minRating) > 0 ? `★ ${Number(minRating).toFixed(1)}+` : 'cualquiera'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {error && <p className="error">{error}</p>}
 

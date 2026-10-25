@@ -6,7 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Dict, Any
 from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from datetime import date
+from qdrant_client.models import (
+    Distance, FieldCondition, Filter, MatchAny, OrderBy, PayloadSchemaType, PointStruct, Range, VectorParams,
+)
 from schemas import DocumentItem, SearchQuery
 
 app = FastAPI(title="semantic book search")
@@ -69,8 +72,32 @@ try:
 except Exception as e:
     print(f"Error al verificar/crear la colección: {e}")
 
+# 5. Índices de payload para poder filtrar las búsquedas por metadata (genres, year, rating).
+# create_payload_index no falla si el índice ya existe, así que se puede llamar en cada arranque.
+for field, schema in (
+    ("genres", PayloadSchemaType.KEYWORD),
+    ("year", PayloadSchemaType.INTEGER),
+    ("rating", PayloadSchemaType.FLOAT),
+):
+    try:
+        qdrant_client.create_payload_index(collection_name=COLLECTION_NAME, field_name=field, field_schema=schema)
+    except Exception as e:
+        print(f"No se pudo crear el índice de payload '{field}': {e}")
+
 
 # --- Endpoints de la API ---
+
+
+# Construye el filtro de Qdrant a partir de los campos opcionales de la búsqueda
+def build_filter(search: SearchQuery) -> Filter | None:
+    conditions = []
+    if search.genres:
+        conditions.append(FieldCondition(key="genres", match=MatchAny(any=search.genres)))
+    if search.min_year is not None or search.max_year is not None:
+        conditions.append(FieldCondition(key="year", range=Range(gte=search.min_year, lte=search.max_year)))
+    if search.min_rating is not None:
+        conditions.append(FieldCondition(key="rating", range=Range(gte=search.min_rating)))
+    return Filter(must=conditions) if conditions else None
 
 @app.get("/")
 def read_root():
@@ -110,10 +137,11 @@ async def search_documents(search: SearchQuery):
         # 1. Convertir la consulta de texto a un vector embedding
         query_vector = embed(search.query)
 
-        # 2. Buscar los vectores más cercanos en Qdrant
+        # 2. Buscar los vectores más cercanos en Qdrant, filtrando por metadata si corresponde
         search_result = qdrant_client.query_points(
             collection_name=COLLECTION_NAME,
             query=query_vector,
+            query_filter=build_filter(search),
             limit=search.limit
         ).points
         
@@ -128,5 +156,36 @@ async def search_documents(search: SearchQuery):
             })
             
         return {"query": search.query, "results": results}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Endpoint para poblar el filtro de géneros del frontend con los valores reales del corpus
+@app.get("/genres")
+def list_genres(limit: int = 30):
+    try:
+        facet_result = qdrant_client.facet(collection_name=COLLECTION_NAME, key="genres", limit=limit)
+        return {"genres": [{"name": hit.value, "count": hit.count} for hit in facet_result.hits]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Endpoint para que el frontend sepa qué años cubre realmente el corpus indexado.
+# Se acota a años plausibles porque algunos libros traen un año mal parseado (ej. "9999")
+# por errores de tipeo en la ficha del vendedor de Amazon.
+PLAUSIBLE_YEARS = Filter(must=[FieldCondition(key="year", range=Range(gte=1000, lte=date.today().year))])
+
+@app.get("/year-range")
+def year_range():
+    try:
+        def edge_year(direction: str):
+            points, _ = qdrant_client.scroll(
+                collection_name=COLLECTION_NAME,
+                scroll_filter=PLAUSIBLE_YEARS,
+                order_by=OrderBy(key="year", direction=direction),
+                limit=1,
+                with_payload=["year"],
+            )
+            return points[0].payload.get("year") if points else None
+
+        return {"min_year": edge_year("asc"), "max_year": edge_year("desc")}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
