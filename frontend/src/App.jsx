@@ -1,3 +1,4 @@
+﻿import BookForm from './BookForm'
 import { useEffect, useState } from 'react'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -31,6 +32,8 @@ function BookDetails({ metadata }) {
 }
 
 export default function App() {
+  const [showBookForm, setShowBookForm] = useState(false)
+  const [filterVersion, setFilterVersion] = useState(0)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -55,7 +58,7 @@ export default function App() {
         if (data.min_year && data.max_year) setYearBounds({ min: data.min_year, max: data.max_year })
       })
       .catch(() => {})
-  }, [])
+  }, [filterVersion])
 
   function toggleGenre(name) {
     setSelectedGenres((prev) =>
@@ -105,6 +108,9 @@ export default function App() {
   return (
     <main className="container">
       <h1>Búsqueda semántica de libros</h1>
+
+      <button className="add-book-toggle" type="button" aria-expanded={showBookForm} onClick={() => setShowBookForm(v => !v)}>{showBookForm ? 'Cerrar formulario' : 'Agregar libro'}</button>
+      <div hidden={!showBookForm}><BookForm apiUrl={API_URL} onSaved={() => setFilterVersion(v => v + 1)} /></div>
 
       <form className="search-bar" onSubmit={handleSubmit}>
         <input
@@ -217,3 +223,4 @@ export default function App() {
     </main>
   )
 }
+
