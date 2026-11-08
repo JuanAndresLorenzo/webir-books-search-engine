@@ -16,7 +16,7 @@ docker compose up --build
 - Backend: http://localhost:8000
 - Qdrant: http://localhost:6333 (dashboard at `/dashboard`)
 
-Both `frontend/` and `backend/` are bind-mounted into their containers, so code edits are picked up live (Vite HMR; `uvicorn --reload` for the backend). There are no lint or test scripts configured in either service.
+Both `frontend/` and `backend/` are bind-mounted into their containers, so code edits are picked up live (Vite HMR; `uvicorn --reload` for the backend). The exception is dependencies: `frontend/node_modules` lives in an anonymous volume and backend packages are baked into the image, so after changing `package.json` or `requirements.txt` rebuild with `docker compose up --build -V` (`-V` recreates the anonymous `node_modules` volume). There are no lint or test scripts configured in either service.
 
 Qdrant data persists in the `qdrant_storage` named volume; the embedding model is cached in the `model_cache` volume so it isn't re-downloaded on every rebuild.
 
@@ -35,6 +35,16 @@ python3 -m venv .venv-gpu
 source .venv-gpu/bin/activate
 pip install "qdrant-client==1.19.1" fastembed-gpu "onnxruntime-gpu[cuda,cudnn]"
 ```
+
+Typical data commands (run from the repo root with the stack, or at least `docker compose up -d qdrant`, running):
+
+```bash
+python backend/parse_amazon.py meta_Books.jsonl.gz amazon.jsonl     # filter/normalize the Amazon dump
+python backend/index_books.py amazon.jsonl --limit 10000           # quick test: top 10k books by review count
+python backend/index_books.py amazon.jsonl --recreate [--gpu]      # full (re)index
+```
+
+The offline scripts default to `QDRANT_HOST=localhost`, while `main.py` defaults to `qdrant` (the compose service name), so the same env var means different things depending on where the code runs.
 
 ## Backend architecture (`backend/`)
 
