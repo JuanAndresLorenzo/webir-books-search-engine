@@ -232,3 +232,5 @@ ol_dump_*.txt
 
 meta_Books.jsonl
 documentos_minilm.snapshot
+# Índice BM25 de eval_reviews.py
+bm25_index/
