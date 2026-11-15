@@ -45,18 +45,17 @@ MAX_EMBED_CHARS = 1000
 CHUNK_SIZE = 5000  # libros que se leen y ordenan por largo antes de embeber
 
 
+def embedding_text(book: dict) -> str:
+    title = f"{book['title']}. " if book.get("title") else ""
+    genres = f"Genre: {', '.join(book['genres'])}. " if book.get("genres") else ""
+    return f"{title}{genres}{book['description']}"[:MAX_EMBED_CHARS]
+
+
 def read_books(path: str, skip: int, limit: int | None):
     with open(path, encoding="utf-8") as f:
         lines = itertools.islice(f, skip, skip + limit if limit else None)
         for line in lines:
             yield json.loads(line)
-
-
-def embedding_text(book: dict) -> str:
-    # El género va antes de la sinopsis para que consultas como "a fantasy book about..."
-    # lo tengan en cuenta.
-    genres = f"Genre: {', '.join(book['genres'])}. " if book.get("genres") else ""
-    return f"{book['title']}. {genres}{book['description']}"[:MAX_EMBED_CHARS]
 
 
 def to_point(book: dict, vector) -> PointStruct:

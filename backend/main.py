@@ -32,6 +32,15 @@ model = TextEmbedding(MODEL_NAME)
 print("Modelo cargado exitosamente.")
 
 
+MAX_EMBED_CHARS = 1000
+
+
+def embedding_text(book: dict) -> str:
+    title = f"{book['title']}. " if book.get("title") else ""
+    genres = f"Genre: {', '.join(book['genres'])}. " if book.get("genres") else ""
+    return f"{title}{genres}{book['description']}"[:MAX_EMBED_CHARS]
+
+
 def embed(text: str) -> List[float]:
     return next(model.embed([text])).tolist()
 
@@ -107,8 +116,8 @@ def read_root():
 @app.post("/index")
 async def index_document(item: DocumentItem):
     try:
-        # Generar el vector embedding a partir del texto
-        vector = embed(item.text)
+        # Usar título, géneros y sinopsis, igual que en la carga masiva.
+        vector = embed(embedding_text({**item.metadata, "description": item.text}))
 
         # Insertar o actualizar en Qdrant
         qdrant_client.upsert(
