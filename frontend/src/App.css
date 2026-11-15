@@ -262,3 +262,13 @@ h1 {
   margin: 8px 0 0;
   line-height: 1.5;
 }
+.add-book-toggle, .book-form button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-text); cursor: pointer; }
+.add-book-toggle { margin-bottom: 20px; }
+.book-form { padding: 20px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.book-form h2 { margin-top: 0; }
+.book-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 14px; min-width: 0; }
+.book-form label { display: grid; gap: 6px; }
+.book-form input, .book-form textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+.book-form textarea { resize: vertical; }
+.book-form input:focus, .book-form textarea:focus { outline: 2px solid var(--accent); }
+.book-form button:disabled, .book-form fieldset:disabled button { opacity: .5; cursor: default; }
