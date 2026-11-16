@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 
 const empty = { title: '', description: '', authors: '', genres: '', year: '', rating: '', rating_count: '', cover_url: '' }
 export default function BookForm({ apiUrl, onSaved }) {
@@ -11,7 +11,7 @@ export default function BookForm({ apiUrl, onSaved }) {
     event.preventDefault()
     if (saving) return
     if (!values.title.trim() || !values.description.trim()) {
-      setError('El título y la sinopsis son obligatorios.')
+      setError('Title and synopsis are required.')
       return
     }
     const metadata = { title: values.title.trim() }
@@ -28,7 +28,7 @@ export default function BookForm({ apiUrl, onSaved }) {
         if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
         metadata.cover_url = url.href
       } catch {
-        setError('La portada debe ser una URL HTTP o HTTPS válida.')
+        setError('The cover must be a valid HTTP or HTTPS URL.')
         return
       }
     }
@@ -43,20 +43,20 @@ export default function BookForm({ apiUrl, onSaved }) {
       if (!response.ok) throw new Error(`Error ${response.status}`)
       setValues(empty)
       setId(`manual:${crypto.randomUUID()}`)
-      setMessage('Libro guardado correctamente.')
+      setMessage('Book saved successfully.')
       onSaved()
     } catch (err) {
-      setError(`No se pudo guardar el libro: ${err.message}. Podés reintentar sin perder los datos.`)
+      setError(`Could not save the book: ${err.message}. You can retry without losing your input.`)
     } finally { setSaving(false) }
   }
   const fields = [
-    ['title', 'Título', 'text'], ['authors', 'Autores (separados por comas)', 'text'],
-    ['genres', 'Géneros (separados por comas)', 'text'], ['year', 'Año', 'number'],
-    ['rating', 'Rating', 'number'], ['rating_count', 'Cantidad de reseñas', 'number'],
-    ['cover_url', 'URL de portada', 'url'],
+    ['title', 'Title', 'text'], ['authors', 'Authors (comma-separated)', 'text'],
+    ['genres', 'Genres (comma-separated)', 'text'], ['year', 'Year', 'number'],
+    ['rating', 'Rating', 'number'], ['rating_count', 'Number of reviews', 'number'],
+    ['cover_url', 'Cover URL', 'url'],
   ]
   return <form className="book-form" onSubmit={submit}>
-    <h2>Agregar libro</h2>
+    <h2>Add a book</h2>
     <fieldset disabled={saving}>
       {fields.map(([key, label, type]) => <label key={key}>{label}{key === 'title' && ' *'}
         <input type={type} value={values[key]} required={key === 'title'}
@@ -65,9 +65,9 @@ export default function BookForm({ apiUrl, onSaved }) {
           step={key === 'rating' ? 'any' : type === 'number' ? 1 : undefined}
           onChange={e => setValues(v => ({ ...v, [key]: e.target.value }))} />
       </label>)}
-      <label>Sinopsis *<textarea required rows={6} value={values.description}
+      <label>Synopsis *<textarea required rows={6} value={values.description}
         onChange={e => setValues(v => ({ ...v, description: e.target.value }))} /></label>
-      <button type="submit">{saving ? 'Guardando…' : 'Guardar libro'}</button>
+      <button type="submit">{saving ? 'Saving…' : 'Save book'}</button>
     </fieldset>
     {error && <p className="error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
